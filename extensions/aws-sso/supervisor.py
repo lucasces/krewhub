@@ -47,8 +47,6 @@ RELOAD_SECONDS = float(os.environ.get("AWS_SSO_RELOAD", "1200"))
 RETRY_SECONDS = float(os.environ.get("AWS_SSO_RETRY", "30"))
 CMD_TIMEOUT = 60
 MAX_ROLES = 10
-#: papéis publicados no status (e oferecidos como opções na UI)
-MAX_LISTED = 300
 
 PROFILE_RE = re.compile(r"^\d{12}:[A-Za-z0-9_+=,.@-]{1,64}$")
 
@@ -276,7 +274,7 @@ class Supervisor:
         self.write_status(server_up, logged_in)
 
     def write_status(self, server_up: bool, logged_in: bool) -> None:
-        names = self.roles[:MAX_LISTED]
+        names = list(self.roles)
         loaded = [p for p in self.selected if p in self.loaded] if server_up else []
         data = {
             "ts": time.time(),

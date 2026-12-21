@@ -803,6 +803,19 @@ def test_supervisor_publishes_account_names_as_labels_only(sidecar):
     assert "ecs load --profile 000123456789:AWS-DevSecOps --server localhost:4144" in _calls(tmp)
 
 
+def test_supervisor_publishes_more_than_a_thousand_roles(sidecar):
+    """Regressão (cluster real): com 1078 papéis a lista parava em 300 e os
+    demais não podiam ser escolhidos."""
+    _, s, state, tmp = sidecar
+    profiles = [f"{i:012d}:AWS-Read" for i in range(1078)]
+    (tmp / "roles.csv").write_text("Profile,AccountName\n" + "".join(f"{p},Conta {i}\n" for i, p in enumerate(profiles)))
+    s.tick()
+    (state / "login_ok").touch()
+    s.tick()
+    st = _status_file(state)
+    assert st["roles"] == 1078 and st["role_names"] == profiles
+
+
 def test_supervisor_rejects_old_style_profile_with_account_name(sidecar):
     _, s, state, tmp = sidecar
     (tmp / "roles.csv").write_text("Profile,AccountName\n111111111111:Admin,Plain\n222222222222:Dev,Other\n")
