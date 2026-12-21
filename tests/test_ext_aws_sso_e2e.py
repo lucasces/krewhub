@@ -176,6 +176,36 @@ def test_start_login_without_url_in_log_is_a_user_error_and_keeps_no_link(aws_cl
     assert view.card.links == () and view.card.code == ""
 
 
+NEW_CODE = "ZTCD-QRNS"
+NEW_URL = (
+    "https://us-east-1.signin.aws/platform/authorize?request_uri="
+    "urn%3Aietf%3Aparams%3Aoauth%3Arequest_uri%3AAAAA&identitystore_id=d-0123456789"
+)
+
+
+def test_start_login_accepts_the_signin_aws_format(aws_client, sidecar):
+    """Regressão (cluster real): o IAM Identity Center novo manda para
+    `*.signin.aws` e imprime `Verify this code in your browser: XXXX-XXXX`."""
+    _, s = aws_client
+    sidecar.login_log = (
+        f"\n\tVerify this code in your browser: {NEW_CODE}\n"
+        f"Please open the following URL in your browser:\n\n{NEW_URL}\n\n"
+        "INFO  Waiting for SSO authentication...\n"
+    )
+    res = runtime.run_action(s, OWNER, "aws-sso", "start_login", {})
+    assert res.ok
+    login = _runtime_state(s)["login"]
+    assert login["url"] == NEW_URL and login["code"] == NEW_CODE
+
+
+def test_start_login_keeps_rejecting_foreign_hosts(aws_client, sidecar):
+    _, s = aws_client
+    sidecar.login_log = "Open https://evil.example/signin.aws and https://signin.aws.evil.example/\n"
+    res = runtime.run_action(s, OWNER, "aws-sso", "start_login", {})
+    assert not res.ok
+    assert "login" not in _runtime_state(s)
+
+
 def test_start_login_driver_failure_does_not_leak_internal_text(aws_client, sidecar, monkeypatch):
     _, s = aws_client
 
