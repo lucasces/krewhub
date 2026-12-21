@@ -100,7 +100,15 @@ _REGION_RE = r"[a-z]{2}(-[a-z]+)+-\d"
 PROFILE_FORMAT = "{{ .AccountIdPad }}:{{ .RoleName }}"
 _PROFILE_RE = re.compile(r"^\d{12}:[A-Za-z0-9_+=,.@-]{1,64}$")
 _URL_IN_LOG = re.compile(r"https://[^\s\"'<>]+")
-_CODE_IN_LOG = re.compile(r"(?:user_code=|[Cc]ode[: ]+)([A-Z0-9]{4}-[A-Z0-9]{4})")
+# Formatos do código de dispositivo: `user_code=XXXX-XXXX` na URL (formato
+# antigo), `code: XXXX-XXXX` e `code in your browser: XXXX-XXXX` (formato novo
+# do aws-sso, com o IAM Identity Center em *.signin.aws).
+_CODE_IN_LOG = re.compile(
+    r"(?:user_code=|[Cc]ode(?:\s+in\s+your\s+browser)?[: ]+)([A-Z0-9]{4}-[A-Z0-9]{4})"
+)
+# Novo fluxo de autorização do IAM Identity Center (`<região>.signin.aws`).
+# Os hosts antigos (amazonaws.com / awsapps.com) seguem aceitos em `_first_url`.
+_SIGNIN_HOST_RE = re.compile(r"^https://([A-Za-z0-9-]+\.)*signin\.aws(?=[/:?#]|$)")
 
 
 def render_config(config: Mapping[str, Any]) -> str:
@@ -412,6 +420,6 @@ def _describe_role(profile: Any, labels: Mapping[str, Any]) -> str:
 def _first_url(log: str) -> str:
     for m in _URL_IN_LOG.finditer(log):
         url = m.group(0).rstrip(".,)")
-        if "amazonaws.com" in url or "awsapps.com" in url:
+        if "amazonaws.com" in url or "awsapps.com" in url or _SIGNIN_HOST_RE.match(url):
             return url
     return ""
